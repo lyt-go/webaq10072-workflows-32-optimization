@@ -11,11 +11,11 @@ const base: SeedMap = {
     { id:5,status:'草稿',pending:true,abnormal:false,'规则标识':'XSS_CSS_IMPORT','匹配模式':'/@import\\s+url\\([\'\"]?[^)\'\"]+[\'\"]?\\)/gi','替换策略':'remove_attr','稿件标识':'DOC-005','经手编辑':'赵审核','登记日期':'2026-09-05','备注':'移除CSS @import' },
   ],
   whitelist: [
-    { id:1,status:'已确认',pending:false,abnormal:false,'标签名称':'a','允许属性':'href,title,target,rel,class','匹配模式':'/^https?:\\/\\//','稿件标识':'DOC-006','经手编辑':'张安全','登记日期':'2026-09-06','备注':'超链接白名单仅允许http/https' },
-    { id:2,status:'已确认',pending:false,abnormal:false,'标签名称':'img','允许属性':'src,alt,width,height,class,loading','匹配模式':'/^https?:\\/\\/cdn/','稿件标识':'DOC-007','经手编辑':'李审计','登记日期':'2026-09-07','备注':'图片仅允许CDN来源' },
-    { id:3,status:'已确认',pending:false,abnormal:false,'标签名称':'div','允许属性':'class,id,style,data-*,aria-*','匹配模式':'*','稿件标识':'DOC-008','经手编辑':'王安全','登记日期':'2026-09-08','备注':'div容器支持data-*和aria-*' },
-    { id:4,status:'待确认',pending:true,abnormal:false,'标签名称':'span','允许属性':'class,style,data-*','匹配模式':'*','稿件标识':'DOC-009','经手编辑':'张安全','登记日期':'2026-09-09','备注':'span内联标签白名单待确认' },
-    { id:5,status:'已确认',pending:false,abnormal:false,'标签名称':'p','允许属性':'class,style,dir,lang','匹配模式':'*','稿件标识':'DOC-010','经手编辑':'李审计','登记日期':'2026-09-10','备注':'段落标签基本属性白名单' },
+    { id:1,status:'已确认',pending:false,abnormal:false,'标签名称':'a','允许属性':'href,title,target,rel,class','匹配模式':'/^https?:\\/\\//','稿件标识':'DOC-006','经手编辑':'张安全','登记日期':'2026-09-06','备注':'超链接白名单仅允许http/https',practice:true,practiceKey:'practice-超链接白名单仅允许http/https' },
+    { id:2,status:'已确认',pending:false,abnormal:false,'标签名称':'img','允许属性':'src,alt,width,height,class,loading','匹配模式':'/^https?:\\/\\/cdn/','稿件标识':'DOC-007','经手编辑':'李审计','登记日期':'2026-09-07','备注':'图片仅允许CDN来源',practice:true,practiceKey:'practice-图片仅允许CDN来源' },
+    { id:3,status:'已确认',pending:false,abnormal:false,'标签名称':'div','允许属性':'class,id,style,data-*,aria-*','匹配模式':'*','稿件标识':'DOC-008','经手编辑':'王安全','登记日期':'2026-09-08','备注':'div容器支持data-*和aria-*',practice:true,practiceKey:'practice-div容器支持data-*和aria-*' },
+    { id:4,status:'待确认',pending:true,abnormal:false,'标签名称':'span','允许属性':'class,style,data-*','匹配模式':'*','稿件标识':'DOC-009','经手编辑':'张安全','登记日期':'2026-09-09','备注':'span内联标签白名单待确认',practice:true,practiceKey:'practice-span内联标签白名单待确认' },
+    { id:5,status:'已确认',pending:false,abnormal:false,'标签名称':'p','允许属性':'class,style,dir,lang','匹配模式':'*','稿件标识':'DOC-010','经手编辑':'李审计','登记日期':'2026-09-10','备注':'段落标签基本属性白名单',practice:true,practiceKey:'practice-段落标签基本属性白名单' },
   ],
 }
 
@@ -177,8 +177,8 @@ appendExtra()
     { id:9,status:'已确认',pending:false,abnormal:false,'规则标识':'INNER_HTML_STRIP','匹配模式':'/innerHTML\\s*=\\s*[^;]+;/gi','替换策略':'remove','稿件标识':'DOC-099','经手编辑':'张安全','登记日期':'2026-09-22','备注':'移除innerHTML赋值操作' },
   )
   tx.whitelist?.push(
-    { id:6,status:'已确认',pending:false,abnormal:false,'标签名称':'table','允许属性':'class,style,border','匹配模式':'*','稿件标识':'DOC-100','经手编辑':'张安全','登记日期':'2026-09-23','备注':'表格标签白名单' },
-    { id:7,status:'待确认',pending:true,abnormal:false,'标签名称':'pre','允许属性':'class,style','匹配模式':'*','稿件标识':'DOC-101','经手编辑':'李审计','登记日期':'2026-09-24','备注':'预格式化文本标签待确认' },
+    { id:6,status:'已确认',pending:false,abnormal:false,'标签名称':'table','允许属性':'class,style,border','匹配模式':'*','稿件标识':'DOC-100','经手编辑':'张安全','登记日期':'2026-09-23','备注':'表格标签白名单',practice:true,practiceKey:'practice-表格标签白名单' },
+    { id:7,status:'待确认',pending:true,abnormal:false,'标签名称':'pre','允许属性':'class,style','匹配模式':'*','稿件标识':'DOC-101','经手编辑':'李审计','登记日期':'2026-09-24','备注':'预格式化文本标签待确认',practice:true,practiceKey:'practice-预格式化文本标签待确认' },
   )
   tx.sanitize?.push(
     { id:8,status:'已确认',pending:false,abnormal:false,'输入片段':'<iframe src="javascript:alert(1)"></iframe>','命中规则':'XSS_JS_URI_SANITIZE','净化结果':'','稿件标识':'DOC-102','经手编辑':'王安全','登记日期':'2026-09-25','备注':'iframe清空处理' },

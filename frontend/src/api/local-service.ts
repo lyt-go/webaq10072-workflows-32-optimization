@@ -1,5 +1,7 @@
 import { MODULE_BY_KEY } from '@/data/modules'
-import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
+import { allRows, listRows, mutateRows, resetRows, saveRows } from '@/data/local-store'
+import { currentPageId, isPracticeRow, overviewRows, visibleRows } from '@/data/practice'
+import { SEED_ROWS } from '@/data/seed'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
 import { calculateModuleSecurityScores, analyzeSecurityTrends, detectThreatCategories, generateSecurityReport, type ModuleSecurityScore, type SecurityTrend, type ThreatCategoryBreakdown } from '@/domain/analysis'
@@ -19,37 +21,71 @@ export function filterRows(rows: EntryRow[], filters: Record<string, string>): E
 }
 
 export function listEntries(key: string, filters: Record<string, string> = {}): PageResult {
-  const matched = filterRows(listRows(key), filters)
-  return { items: matched, total: matched.length, page: 1, size: matched.length }
+  const present = visibleRows(listRows(key))
+  const matched = filterRows(present, filters)
+  return {
+    items: matched,
+    total: matched.length,
+    // allTotal 让页面能区分“台账本身为空”与“条件没有命中”。
+    allTotal: present.length,
+    page: 1,
+    size: matched.length,
+  }
 }
 
 export function createEntry(key: string, values: Record<string, string>): ActionResult {
   const meta = moduleMeta(key)
   const missing = domainFor(key).validate(values)
   if (missing.length) return { ok: false, message: `校验未通过：${missing.join('、')}` }
-  const rows = listRows(key)
-  const id = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1
-  const entry: EntryRow = { id, ...Object.fromEntries(meta.fields.map((field) => [field, values[field]?.trim() ?? ''])), status: meta.statuses[0], pending: true, abnormal: false }
-  saveRows(key, [...rows, entry])
-  return { ok: true, message: `${meta.entity}已登记` }
+  return mutateRows<ActionResult>(key, (rows) => {
+    const id = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1
+    const entry: EntryRow = { id, ...Object.fromEntries(meta.fields.map((field) => [field, values[field]?.trim() ?? ''])), status: meta.statuses[0], pending: true, abnormal: false }
+    return { rows: [...rows, entry], result: { ok: true, message: `${meta.entity}已登记` } }
+  })
+}
+
+/** 当前模块预置的练习示例条数，用于决定是否显示“补回练习条目”。 */
+export function practiceExampleCount(key: string): number {
+  return (SEED_ROWS[key] ?? []).filter(isPracticeRow).length
+}
+
+/** 补回练习示例：只补回缺失的那几条，重复点击不会产生重复练习条目。 */
+export function restorePractice(key: string): ActionResult {
+  const meta = moduleMeta(key)
+  const seeded = (SEED_ROWS[key] ?? []).filter(isPracticeRow)
+  if (!seeded.length) return { ok: false, message: `${meta.name}没有可补回的练习示例` }
+  const owner = currentPageId()
+  return mutateRows(key, (rows) => {
+    const present = new Set(rows.filter(isPracticeRow).map((row) => row.practiceKey ?? String(row.id)))
+    let nextId = Math.max(0, ...rows.map((row) => Number(row.id) || 0))
+    const additions = seeded
+      .filter((row) => !present.has(row.practiceKey ?? String(row.id)))
+      .map((row) => ({ ...row, id: ++nextId, practice: true, practiceOwner: owner }))
+    return {
+      rows: [...rows, ...additions],
+      result: { ok: true, message: additions.length ? `已补回${additions.length}条练习示例` : '练习示例已齐全，无需补回' },
+    }
+  })
 }
 
 export function runAction(key: string, id: number, action: string): ActionResult {
   const meta = moduleMeta(key)
   const target = domainFor(key).actionTarget(action)
   if (!target) return { ok: false, message: `${meta.entity}没有登记「${action}」这个动作` }
-  const rows = listRows(key)
-  const index = rows.findIndex((row) => Number(row.id) === id)
-  if (index < 0) return { ok: false, message: `没有找到编号为 ${id} 的${meta.entity}` }
-  const hold = meta.hold
-  if (hold && action === hold.action) {
-    const link = rows[index][hold.match_field]
-    if (!link || listRows(hold.source).some(row => row[hold.match_field] === link && row.status === hold.source_status)) return { ok: false, message: hold.message }
-  }
-  const lastStatus = meta.statuses[meta.statuses.length - 1]
-  const updated: EntryRow = { ...rows[index], status: target, pending: target !== lastStatus && target !== '已确认', abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)) }
-  const next = [...rows]; next[index] = updated; saveRows(key, next)
-  return { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」` }
+  // 并入同一把跨页锁，避免与另一页的登记、补回练习互相覆盖。
+  return mutateRows<ActionResult>(key, (rows) => {
+    const index = rows.findIndex((row) => Number(row.id) === id)
+    if (index < 0) return { rows, result: { ok: false, message: `没有找到编号为 ${id} 的${meta.entity}` } }
+    const hold = meta.hold
+    if (hold && action === hold.action) {
+      const link = rows[index][hold.match_field]
+      if (!link || listRows(hold.source).some(row => row[hold.match_field] === link && row.status === hold.source_status)) return { rows, result: { ok: false, message: hold.message } }
+    }
+    const lastStatus = meta.statuses[meta.statuses.length - 1]
+    const updated: EntryRow = { ...rows[index], status: target, pending: target !== lastStatus && target !== '已确认', abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)) }
+    const next = [...rows]; next[index] = updated
+    return { rows: next, result: { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」` } }
+  })
 }
 
 export function resetModule(key: string): PageResult { resetRows(key); return listEntries(key) }
@@ -59,7 +95,7 @@ function csvCell(value: unknown): string { let text = value === null || value ==
 export function exportEntries(key: string, filters: Record<string, string> = {}): { filename: string; content: string } {
   const meta = moduleMeta(key); const header = ['id', ...meta.fields, 'status']
   const lines = [header.map(csvCell).join(',')]
-  for (const row of filterRows(listRows(key), filters)) lines.push([row.id, ...meta.fields.map((field) => row[field] ?? ''), row.status].map(csvCell).join(','))
+  for (const row of filterRows(visibleRows(listRows(key)), filters)) lines.push([row.id, ...meta.fields.map((field) => row[field] ?? ''), row.status].map(csvCell).join(','))
   return { filename: `${meta.key}.csv`, content: `\uFEFF${lines.join('\n')}` }
 }
 
@@ -165,14 +201,14 @@ export interface SecurityAggregation { module: string; total: number; safe: numb
 export function aggregateSecuritySummary(): SecurityAggregation[] {
   const data = allRows()
   return [...MODULE_BY_KEY.values()].map((meta) => {
-    const entries = data[meta.key] ?? []; const safe = entries.filter((r) => String(r['安全判定'] ?? '') === '安全').length
+    const entries = overviewRows(meta.key, data[meta.key] ?? []); const safe = entries.filter((r) => String(r['安全判定'] ?? '') === '安全').length
     return { module: meta.name, total: entries.length, safe, dangerous: entries.length - safe, pending: entries.filter((r) => r.pending).length, safeRate: entries.length > 0 ? Math.round((safe / entries.length) * 100) : 0 }
   })
 }
 
 export function loadOverview(): OverviewResult {
   const rows = allRows()
-  const modules = [...MODULE_BY_KEY.values()].map((meta) => { const entries = rows[meta.key] ?? []; return { name: meta.name, created: entries.length, pending: entries.filter((row) => row.pending).length, abnormal: entries.filter((row) => row.abnormal).length } })
+  const modules = [...MODULE_BY_KEY.values()].map((meta) => { const entries = overviewRows(meta.key, rows[meta.key] ?? []); return { name: meta.name, created: entries.length, pending: entries.filter((row) => row.pending).length, abnormal: entries.filter((row) => row.abnormal).length } })
   const cards = [{ label: '业务模块', value: modules.length }, { label: '登记总量', value: modules.reduce((sum, item) => sum + item.created, 0) }, { label: '待处理', value: modules.reduce((sum, item) => sum + item.pending, 0) }, { label: '异常量', value: modules.reduce((sum, item) => sum + item.abnormal, 0) }]
   return { cards, modules }
 }

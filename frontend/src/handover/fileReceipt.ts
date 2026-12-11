@@ -1,4 +1,4 @@
-export type ReceiptDocument = { materialTitle: string; body: string; revision: number; receivedAt: string }
+export type ReceiptDocument = { materialTitle: string; body: string; revision: number; receivedAt: string; usage?: '正式' | '培训'; source?: { module: string; row: number; title: string; state: string; practice?: boolean } }
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -17,5 +17,14 @@ export async function readReceipt(file: File): Promise<ReceiptDocument> {
       || typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt))) {
     throw new Error('回执缺少有效标题、正文、版本或领取时间')
   }
-  return { materialTitle, body, revision, receivedAt }
+  const usage = value.receipt.usage === '培训' ? '培训' as const : value.receipt.usage === '正式' ? '正式' as const : undefined
+  const rawSource = value.receipt.source
+  const source = record(rawSource)
+    && typeof rawSource.module === 'string'
+    && typeof rawSource.row === 'number'
+    && typeof rawSource.title === 'string'
+    && typeof rawSource.state === 'string'
+    ? { module: rawSource.module, row: rawSource.row, title: rawSource.title, state: rawSource.state, practice: rawSource.practice === true }
+    : undefined
+  return { materialTitle, body, revision, receivedAt, usage, source }
 }

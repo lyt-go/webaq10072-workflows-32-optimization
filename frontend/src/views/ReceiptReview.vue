@@ -41,7 +41,8 @@ function complete(result: ReceiptCheck['result']) {
     <header class="page-head"><div><h2>回执复核</h2><p class="page-desc">打开已领取的本地回执，与仍在发布目录里的材料交叉核对。</p></div></header>
     <label>打开内部回执 <input type="file" accept="application/json,.json" @change="openFile" /></label>
     <section v-if="receipt" class="handover-card" aria-label="回执正文">
-      <h3>{{ receipt.materialTitle }} · 第 {{ receipt.revision }} 版</h3>
+      <h3>{{ receipt.materialTitle }} · 第 {{ receipt.revision }} 版 <span v-if="receipt.usage" class="practice-tag" data-testid="receipt-usage">{{ receipt.usage === '培训' ? '仅限培训' : '正式' }}</span></h3>
+      <p v-if="receipt.source" data-testid="receipt-source">来源 {{ receipt.source.title }}<template v-if="receipt.source.practice"> · 练习项</template></p>
       <p class="handover-body">{{ receipt.body }}</p>
       <time :datetime="receipt.receivedAt">{{ new Date(receipt.receivedAt).toLocaleString() }}</time>
       <label v-if="catalog.length">选择参照材料 <select v-model.number="selection"><option v-for="(item, index) in catalog" :key="index" :value="index">{{ item.title }} · 第 {{ item.version }} 版</option></select></label>

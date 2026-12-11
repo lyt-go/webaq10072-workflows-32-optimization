@@ -270,3 +270,63 @@ h2 {
 .handover-card { margin: .75rem 0; padding: .85rem; border: 1px solid var(--border, #d8e0e5); border-radius: .5rem; }
 .handover-card h3, .handover-card h4 { margin-block: 0 .5rem; }
 .handover-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 白名单表格：固定布局，长字段在表格内横滚，表头位置不随结果伸缩。 */
+.table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.data-table.fixed {
+  table-layout: fixed;
+}
+.data-table.fixed th {
+  white-space: nowrap;
+}
+.data-table.fixed td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.data-table.fixed td {
+  min-width: 0;
+}
+.data-table.fixed .row-actions {
+  white-space: normal;
+}
+.data-table.fixed .row-actions .link {
+  white-space: nowrap;
+}
+.practice-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f6e7c6;
+  color: #7a4d06;
+  font-size: 11px;
+  vertical-align: middle;
+}
+.practice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px dashed #b7c9b9;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.practice-bar label { display: flex; align-items: center; gap: 6px; }
+.practice-bar select { font: inherit; padding: 4px 8px; border: 1px solid #9eafa4; border-radius: 6px; }
+.practice-hint { flex: 1 1 16rem; min-width: 0; }
+/* 整个页面不出现横向溢出：表格自身横滚，卡片和表单都收在视口内。 */
+.page { min-width: 0; }
+@media (max-width: 720px) {
+  .app-main { overflow-x: clip; }
+  .stat-row { gap: 8px; }
+  .stat-card { padding: 12px; }
+  .handover-page label { max-width: 100%; }
+  .handover-list li { align-items: flex-start; }
+}

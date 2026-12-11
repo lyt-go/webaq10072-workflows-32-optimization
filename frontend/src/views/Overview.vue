@@ -76,6 +76,7 @@
       </tbody>
     </table>
     <footer class="page-foot">
+      <span data-testid="practice-scope">练习示例统计范围：{{ practiceMode() === 'shared' ? '共享（计入全部练习条目）' : '限发起页（仅统计正式记录）' }}</span>
       <span>数据保存在本机浏览器里，换浏览器或清缓存会回到示例数据</span>
     </footer>
   </section>
@@ -89,6 +90,7 @@ import {
   getSecurityScores, getThreatCategories,
 } from '@/api/local-service'
 import type { ModuleSecurityScore, ThreatCategoryBreakdown } from '@/domain/analysis'
+import { practiceMode } from '@/data/practice'
 import type { OverviewResult } from '@/data/types'
 
 const cards = ref<OverviewResult['cards']>([])

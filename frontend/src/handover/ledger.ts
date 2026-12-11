@@ -1,16 +1,17 @@
-import { listRows } from '@/data/local-store'
+import { listRows, withStorageLock } from '@/data/local-store'
 import { MODULE_BY_KEY } from '@/data/modules'
+import { currentPageId, isPracticeRow, isPracticeVisible, practiceMode, visibleRows } from '@/data/practice'
 
-export const materialKinds = ['简报正文', '离线摘录', '发布清单'] as const
+export const materialKinds = ['简报正文', '离线摘录', '发布清单', '纸本盘点说明', '培训交接'] as const
 export const receivingDesks = ['早班', '晚班', '发布值守'] as const
 export type MaterialKind = typeof materialKinds[number]
 export type Desk = typeof receivingDesks[number]
 
-type Source = { module: string; row: number; title: string; state: string }
+type Source = { module: string; row: number; title: string; state: string; practice?: boolean }
 type Material = { id: string; title: string; kind: MaterialKind; revisions: Revision[] }
-type Revision = { number: number; body: string; createdAt: string; state: '草稿' | '已核发' | '已撤回'; source?: Source }
+type Revision = { number: number; body: string; createdAt: string; state: '草稿' | '已核发' | '已撤回'; source?: Source; usage?: '正式' | '培训' }
 type Handover = { id: string; materialId: string; revision: number; desk: Desk; state: '待领取' | '已领取' | '已办结' | '已退回'; createdAt: string; receipt?: Receipt }
-type Receipt = { materialTitle: string; body: string; kind: MaterialKind; revision: number; source?: Source; receivedAt: string; resolution?: string }
+type Receipt = { materialTitle: string; body: string; kind: MaterialKind; revision: number; source?: Source; usage?: '正式' | '培训'; receivedAt: string; resolution?: string }
 type Event = { id: string; at: string; action: string; target: string; desk?: Desk }
 export type ReceiptCheck = { id: string; title: string; revision: number; result: '相符' | '有出入'; note: string; checkedAt: string }
 type Ledger = { version: 1; materials: Material[]; handovers: Handover[]; events: Event[]; checks: ReceiptCheck[] }
@@ -31,10 +32,13 @@ export function readLedger(): Ledger {
 }
 
 function update<T>(operation: (ledger: Ledger) => T): T {
-  const ledger = readLedger()
-  const result = operation(ledger)
-  localStorage.setItem(storageKey, JSON.stringify(ledger))
-  return result
+  // 多个页面同时办理交接时，在同一把跨页锁内完成读改写。
+  return withStorageLock(() => {
+    const ledger = readLedger()
+    const result = operation(ledger)
+    localStorage.setItem(storageKey, JSON.stringify(ledger))
+    return result
+  })
 }
 
 function append(ledger: Ledger, action: string, target: string, desk?: Desk) {
@@ -60,16 +64,38 @@ function handoverAt(ledger: Ledger, key: string) {
 }
 
 export function listSourceRecords() {
+  const viewer = currentPageId()
   return ['filter', 'whitelist', 'sanitize', 'batch'].flatMap(module => {
     const info = MODULE_BY_KEY.get(module)
-    return info ? listRows(module).map(row => ({ module, row: row.id, title: `${info.name} · ${row[info.fields[0]]}`, state: row.status })) : []
+    return info ? visibleRows(listRows(module), viewer).map(row => ({
+      module, row: row.id, title: `${info.name} · ${row[info.fields[0]]}`,
+      state: isPracticeRow(row) ? '练习示例' : row.status,
+      practice: isPracticeRow(row),
+    })) : []
   })
+}
+
+/**
+ * 练习条目的交接范围：共享练习时任何页面都能取材；
+ * 练习限发起页时，只有发起补回的页面可以把练习项做成培训交接。
+ */
+export function canUseSource(source: Source | undefined): boolean {
+  if (!source?.practice) return true
+  if (practiceMode() === 'shared') return true
+  const rows = listRows(source.module)
+  const row = rows.find(item => Number(item.id) === Number(source.row))
+  return Boolean(row && isPracticeVisible(row))
+}
+
+export function sourceUsage(source: Source | undefined): '正式' | '培训' {
+  return source?.practice ? '培训' : '正式'
 }
 
 function makeRevision(number: number, body: string, source?: Source): Revision {
   const text = body.trim()
   if (!text || text.length > 60000) throw new Error('正文须为 1 至 60000 字符')
-  return { number, body: text, createdAt: now(), state: '草稿', source }
+  if (source && !canUseSource(source)) throw new Error('练习项只在发起补回的页面可用于培训交接')
+  return { number, body: text, createdAt: now(), state: '草稿', source, usage: sourceUsage(source) }
 }
 
 export function registerMaterial(title: string, kind: MaterialKind, body: string, source?: Source) {
@@ -123,11 +149,17 @@ export function receiveHandover(key: string) {
     const material = materialAt(ledger, handover.materialId)
     const revision = revisionAt(material, handover.revision)
     if (revision.state !== '已核发') throw new Error('材料已失去领取资格')
+    if (revision.source && !canUseSource(revision.source)) throw new Error('练习材料失去领取资格')
     handover.receipt = { materialTitle: material.title, body: revision.body, revision: revision.number,
-      kind: material.kind, source: revision.source, receivedAt: now() }
+      kind: material.kind, source: revision.source, usage: revision.usage ?? sourceUsage(revision.source), receivedAt: now() }
     handover.state = '已领取'
     append(ledger, '领取材料', key, handover.desk)
   })
+}
+
+export function materialUsage(material: Material): '正式' | '培训' {
+  const latest = material.revisions[material.revisions.length - 1]
+  return latest?.usage ?? '正式'
 }
 
 export function resolveHandover(key: string, next: '已办结' | '已退回', explanation: string) {
@@ -153,6 +185,7 @@ export function internalReceipt(ledger: Ledger, key: string) {
   if (!handover.receipt) throw new Error('尚无领取凭据')
   return { version: 1, ...handover }
 }
+
 
 export function recordReceiptCheck(title: string, revision: number, result: ReceiptCheck['result'], note: string) {
   const explanation = note.trim()

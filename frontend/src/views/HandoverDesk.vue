@@ -33,18 +33,18 @@ async function exportReceipt() {
       <li v-if="!transfers.length">这个席位暂无交接</li>
     </ul>
     <section v-if="active" class="handover-card" aria-label="本次交接">
-      <h3>{{ title(active.materialId) }} · {{ active.state }}</h3>
-      <button v-if="active.state === '待领取'" class="btn primary" @click="run(() => receiveHandover(selected), '已领取材料')">领取材料</button>
+      <h3>{{ title(active.materialId) }} · {{ active.state }} <span v-if="active.receipt?.usage" class="practice-tag">{{ active.receipt.usage === '培训' ? '仅限培训' : '正式' }}</span></h3>
+      <button v-if="active.state === '待领取'" class="btn primary" data-testid="receive-handover" @click="run(() => receiveHandover(selected), '已领取材料')">领取材料</button>
       <template v-if="active.receipt">
         <h4>第 {{ active.receipt.revision }} 版实收正文</h4>
         <p class="handover-body">{{ active.receipt.body }}</p>
-        <p v-if="active.receipt.source">来源 {{ active.receipt.source.title }} · {{ active.receipt.source.state }}</p>
+        <p v-if="active.receipt.source">来源 {{ active.receipt.source.title }} · {{ active.receipt.source.state }}<template v-if="active.receipt.source.practice"> · 练习项</template></p>
         <p v-if="active.receipt.resolution">办理说明 {{ active.receipt.resolution }}</p>
-        <button class="btn" @click="exportReceipt">下载内部回执</button>
+        <button class="btn" data-testid="download-receipt" @click="exportReceipt">下载内部回执</button>
       </template>
       <div v-if="active.state === '已领取'" class="handover-form">
         <label>办理说明 <input v-model="explanation" maxlength="300" /></label>
-        <div><button class="btn primary" @click="resolve('已办结')">办结交接</button><button class="btn" @click="resolve('已退回')">退回交接</button></div>
+        <div><button class="btn primary" data-testid="resolve-done" @click="resolve('已办结')">办结交接</button><button class="btn" data-testid="resolve-return" @click="resolve('已退回')">退回交接</button></div>
       </div>
     </section>
     <p v-if="notice" role="status">{{ notice }}</p>
